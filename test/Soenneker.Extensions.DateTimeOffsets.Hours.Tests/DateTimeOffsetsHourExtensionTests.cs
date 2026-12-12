@@ -8,8 +8,7 @@ namespace Soenneker.Extensions.DateTimeOffsets.Hours.Tests;
 
 public sealed class DateTimeOffsetsHourExtensionTests : UnitTest
 {
-    private static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById(
-        OperatingSystem.IsWindows() ? "Eastern Standard Time" : "America/New_York");
+    private static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
     private static readonly TimeSpan ZeroOffset = TimeSpan.Zero;
 
     #region ToStartOfHour
