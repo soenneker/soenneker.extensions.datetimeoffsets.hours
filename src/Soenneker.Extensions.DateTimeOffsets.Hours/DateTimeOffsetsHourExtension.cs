@@ -2,7 +2,6 @@
 using System.Diagnostics.Contracts;
 using System.Globalization;
 using System.Runtime.CompilerServices;
-using Soenneker.Enums.UnitOfTime;
 
 namespace Soenneker.Extensions.DateTimeOffsets.Hours;
 
@@ -20,12 +19,12 @@ public static class DateTimeOffsetsHourExtension
     /// The first moment of the hour containing <paramref name="dateTimeOffset"/>. The original offset is preserved.
     /// </returns>
     /// <remarks>
-    /// This delegates to your library's <c>ToStartOf(UnitOfTime.Hour)</c> implementation. No time zone conversion is performed.
+    /// No time zone conversion is performed.
     /// </remarks>
     [Pure]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToStartOfHour(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToStartOf(UnitOfTime.Hour);
+        new DateTimeOffset(dateTimeOffset.Ticks - dateTimeOffset.Ticks % TimeSpan.TicksPerHour, dateTimeOffset.Offset);
 
     /// <summary>
     /// Returns the start of the next hour relative to <paramref name="dateTimeOffset"/>.
@@ -61,12 +60,12 @@ public static class DateTimeOffsetsHourExtension
     /// The last tick of the hour containing <paramref name="dateTimeOffset"/>. The original offset is preserved.
     /// </returns>
     /// <remarks>
-    /// This delegates to your library's <c>ToEndOf(UnitOfTime.Hour)</c> implementation. No time zone conversion is performed.
+    /// No time zone conversion is performed.
     /// </remarks>
     [Pure]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static DateTimeOffset ToEndOfHour(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToEndOf(UnitOfTime.Hour);
+        dateTimeOffset.ToStartOfHour().AddHours(1).AddTicks(-1);
 
     /// <summary>
     /// Returns the end of the next hour relative to <paramref name="dateTimeOffset"/>.
@@ -267,8 +266,7 @@ public static class DateTimeOffsetsHourExtension
             throw new ArgumentNullException(nameof(tz));
 
         // Determine the local date that corresponds to this instant.
-        DateTimeOffset utc = utcInstant.ToUniversalTime();
-        DateTimeOffset localNow = TimeZoneInfo.ConvertTime(utc, tz);
+        DateTimeOffset localNow = TimeZoneInfo.ConvertTime(utcInstant, tz);
 
         // Build the requested local wall-clock hour on that local date (Unspecified = "wall time in tz").
         DateTime localWall = localNow.Date.AddHours(tzHour);
