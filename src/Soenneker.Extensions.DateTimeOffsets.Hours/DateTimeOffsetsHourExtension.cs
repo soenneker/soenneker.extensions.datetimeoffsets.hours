@@ -266,6 +266,9 @@ public static class DateTimeOffsetsHourExtension
             throw new ArgumentNullException(nameof(tz));
 
         // Determine the local date that corresponds to this instant.
+        if (ReferenceEquals(tz, TimeZoneInfo.Utc))
+            return tzHour;
+
         DateTimeOffset localNow = TimeZoneInfo.ConvertTime(utcInstant, tz);
 
         // Build the requested local wall-clock hour on that local date (Unspecified = "wall time in tz").
