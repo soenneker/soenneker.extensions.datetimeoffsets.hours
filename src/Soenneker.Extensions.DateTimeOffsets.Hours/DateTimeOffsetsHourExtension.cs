@@ -157,7 +157,7 @@ public static class DateTimeOffsetsHourExtension
     [Pure]
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static string ToHourFormat(this DateTimeOffset dateTimeOffset) =>
-        dateTimeOffset.ToString("h:mm tt");
+        FormatHour(dateTimeOffset.DateTime);
 
     /// <summary>
     /// Converts a UTC hour-of-day to the corresponding local hour-of-day in <paramref name="tz"/>,
@@ -225,7 +225,7 @@ public static class DateTimeOffsetsHourExtension
         DateTime local = TimeZoneInfo.ConvertTimeFromUtc(utcDateTime, tz);
 
         // We only need "h:mm tt"; formatting the local wall-clock DateTime avoids any offset reconstruction bugs.
-        return local.ToString("h:mm tt");
+        return FormatHour(local);
     }
 
     /// <summary>
@@ -277,6 +277,20 @@ public static class DateTimeOffsetsHourExtension
         // Build the requested local wall-clock hour on that local date (Unspecified = "wall time in tz").
         DateTime localWall = localNow.Date.AddHours(tzHour);
 
+        if (_lastConversion.Local == localWall && ReferenceEquals(_lastConversion.Zone, tz))
+            return _lastConversion.Hour;
+
+        int hour = ResolveUtcHour(localWall, tz);
+        _lastConversion = (tz, localWall, hour);
+        return hour;
+    }
+
+    // Cache one resolved wall-clock hour per thread. Zones with the same ID may have different rules.
+    [ThreadStatic]
+    private static (TimeZoneInfo? Zone, DateTime Local, int Hour) _lastConversion;
+
+    private static int ResolveUtcHour(DateTime localWall, TimeZoneInfo tz)
+    {
         while (tz.IsInvalidTime(localWall))
             localWall = localWall.AddMinutes(1);
 
@@ -295,5 +309,40 @@ public static class DateTimeOffsetsHourExtension
 
         DateTime utcWall = TimeZoneInfo.ConvertTimeToUtc(localWall, tz);
         return utcWall.Hour;
+    }
+
+    [ThreadStatic]
+    private static (string? Separator, string? Designator, int Minute, string? Text) _lastHour;
+
+    private static string FormatHour(System.DateTime value)
+    {
+        DateTimeFormatInfo format = DateTimeFormatInfo.CurrentInfo;
+        int minute = (int)(value.Ticks / TimeSpan.TicksPerMinute % 1440);
+        int hour = minute / 60;
+        string separator = format.TimeSeparator;
+        string designator = hour < 12 ? format.AMDesignator : format.PMDesignator;
+        if (_lastHour.Minute == minute && ReferenceEquals(_lastHour.Separator, separator) && ReferenceEquals(_lastHour.Designator, designator))
+            return _lastHour.Text!;
+
+        if (separator.Length != 1 || designator.Length > 16)
+            return value.ToString("h:mm tt", format);
+
+        Span<char> buffer = stackalloc char[6];
+        int displayHour = hour % 12;
+        if (displayHour == 0)
+            displayHour = 12;
+
+        int pos = 0;
+        if (displayHour >= 10)
+            buffer[pos++] = '1';
+        buffer[pos++] = (char)('0' + displayHour % 10);
+        buffer[pos++] = separator[0];
+        buffer[pos++] = (char)('0' + minute % 60 / 10);
+        buffer[pos++] = (char)('0' + minute % 10);
+        buffer[pos++] = ' ';
+
+        string result = string.Concat(buffer[..pos], designator);
+        _lastHour = (separator, designator, minute, result);
+        return result;
     }
 }
