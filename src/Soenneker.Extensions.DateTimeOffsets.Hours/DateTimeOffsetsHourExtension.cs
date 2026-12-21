@@ -186,6 +186,9 @@ public static class DateTimeOffsetsHourExtension
         if (tz is null)
             throw new ArgumentNullException(nameof(tz));
 
+        if (ReferenceEquals(tz, TimeZoneInfo.Utc))
+            return utcHour;
+
         DateTime utcDateTime = utcInstant.UtcDateTime.Date.AddHours(utcHour);
 
         DateTime local = TimeZoneInfo.ConvertTimeFromUtc(utcDateTime, tz);
